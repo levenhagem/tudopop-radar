@@ -2,7 +2,7 @@ import concurrent.futures, urllib.request, urllib.parse, xml.etree.ElementTree a
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-sources = {q: 'https://news.google.com/rss/search?q='+urllib.parse.quote(q+' when:2d')+'&hl=pt-BR&gl=BR&ceid=BR:pt-419' for q in ['fofocas celebridades','site:portalleodias.com','site:hugogloss.uol.com.br','site:revistaquem.globo.com','site:ofuxico.com.br','influenciadores polêmica','BBB reality','celebridades internacionais']}
+sources = {q: 'https://news.google.com/rss/search?q='+urllib.parse.quote(q+' when:2d')+'&hl=pt-BR&gl=BR&ceid=BR:pt-419' for q in ['fofocas celebridades','site:portalleodias.com','site:hugogloss.uol.com.br','site:revistaquem.globo.com','site:ofuxico.com.br','influenciadores polêmica','BBB reality','celebridades internacionais','notícia curiosa inusitada','história emocionante solidariedade','animais fofos resgate adoção','vídeo viral internet','acontecimento bizarro inusitado','descoberta curiosa ciência','reencontro emocionante','boa notícia superação','curiosidades mundo']}
 def collect(pair):
     name,url=pair
     try:
@@ -20,7 +20,7 @@ def collect(pair):
             clean=title.removesuffix(' - '+source)
             key=re.sub(r'[^a-z0-9 ]','',unicodedata.normalize('NFKD',clean.lower()).encode('ascii','ignore').decode())
             age=max(0,(datetime.now(timezone.utc)-date).total_seconds()/3600)
-            score=min(100,round(max(0,65-age*2)+sum(8 for w in ['polêmica','traição','termin','revela','briga','viral','flagra'] if w in clean.lower())))
+            score=min(100,round(max(0,65-age*2)+sum(8 for w in ['polêmica','traição','termin','revela','briga','viral','flagra','inusitado','emocionante','resgate','surpreende','fofo','reencontro','solidariedade','bizarro','curioso'] if w in clean.lower())))
             rows.append(dict(id=hashlib.sha256(key.encode()).hexdigest()[:20],title=clean,source=source,url=link,date=date.isoformat(),score=score))
         return name,rows,'OK ('+str(len(rows))+')'
     except Exception as e: return name,[],'Falha: '+type(e).__name__
