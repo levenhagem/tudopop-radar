@@ -33,6 +33,8 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     for name,rows,state in pool.map(collect,sources.items()):
         status[name]=state
         for n in rows: items[n['id']]=n
+if not any(v.startswith('OK (') and v != 'OK (0)' for v in status.values()):
+    raise RuntimeError('Nenhuma fonte retornou notícias: '+str(status))
 now=datetime.now(timezone.utc)
 rows=[n for n in items.values() if (now-datetime.fromisoformat(n['date'])).total_seconds()<172800]
 rows=sorted(rows,key=lambda n:n['date'],reverse=True)[:500]
