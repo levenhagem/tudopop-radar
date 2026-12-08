@@ -1,0 +1,27 @@
+name: Radar
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - collect.py
+      - .github/workflows/radar.yml
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: radar
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 collect.py
+      - run: |
+          git config user.name "radar-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/news.json
+          git diff --cached --quiet || git commit -m "Update news feed"
+          git push
