@@ -565,9 +565,53 @@ function shuffle(){
 shuffle()
 const feeling=addFilter('level','Intensidade',levels.slice(1))
 const evidence=addFilter('signal','Fonte de interesse',kinds)
+
+const weights=[25,20,20,15,10,10]
+const criteria=['Curiosidade','Intensidade emocional','Retenção estimada','Popularidade estimada dos personagens','Comentários','Nostalgia']
+const memoryGroups=[
+ 'Por Amor|Tieta|Laços de Família|O Clone|O Cravo e a Rosa|Mulheres Apaixonadas|Chocolate com Pimenta|Celebridade|Da Cor do Pecado|Senhora do Destino|Alma Gêmea|Páginas da Vida|A Favorita|Caminho das Índias|Avenida Brasil|Cheias de Charme',
+ 'Fina Estampa|Salve Jorge|Amor à Vida|Além do Tempo|A Força do Querer|Pega Pega|O Outro Lado do Paraíso|Malhação: Viva a Diferença|Orgulho e Paixão|O Tempo Não Para|Espelho da Vida|Segundo Sol|Verão 90|Bom Sucesso|A Dona do Pedaço|Amor de Mãe'
+].map(s=>new Set(s.split('|')))
+const spotlight={
+ 'Avenida Brasil':/carminha|nina|rita|tufao/,'Amor à Vida':/felix|niko/,'A Favorita':/flora|donatela/,
+ 'Por Amor':/helena|eduarda/,'Vale Tudo':/odete|fatima|raquel|heleninha/,'Três Graças':/lorena|juquinha/,
+ 'A Força do Querer':/bibi|ritinha|zeca/,'O Clone':/jade|lucas/,'Cheias de Charme':/chayene|empreguetes/,
+ 'Senhora do Destino':/nazare|maria do carmo/,'Laços de Família':/camila|helena/,'Mulheres Apaixonadas':/doris|salete|raquel/,
+ 'Alma Gêmea':/serena|cristina/,'A Dona do Pedaço':/maria da paz/,'Chocolate com Pimenta':/ana francisca/,
+ 'O Cravo e a Rosa':/catarina|petruchio/,'Salve Jorge':/morena|helo/,'Tieta':/tieta/
+}
+function evaluateScene(c){
+ const t=norm(c.title+' '+c.hook)
+ const twist=/segredo|descobr|revel|verdade|engan|menti[ru]|flag[a-z]*|escond|troc[ao]|trai[cud]|amante|quem era|morte que nunca|nao esperava|finalmente entendeu/.test(t)
+ const choice=/voce|faria|perdo|culp|abandon|humilh|tra[ií]|vingan|denunci|troc[ao]|engan|direito|razao|mentir|quem mais/.test(t)
+ const payoff=/descobr|revel|primeir|ultimo|finalmente|beijo|reencontr|voltou|troc[ao]|rasga|flagra|encontr|verdade|semana|invade|acaba|viu |entendeu/.test(t)
+ const conflict=['Confronto','Traição','Vingança'].includes(c.tag)
+ const stake=['Segredo','Virada','Drama'].includes(c.tag)
+ const loved=spotlight[c.show]?.test(t)
+ const legacy=c.show==='Vale Tudo'?(c.id==='c6'?10:4):memoryGroups[0].has(c.show)?10:memoryGroups[1].has(c.show)?8:4
+ const parts=[
+  Math.min(25,9+2*c.level+(twist?5:0)+(stake?3:conflict?2:0)+(t.includes('?')?3:0)),
+  [0,6,11,16,20][c.level],
+  Math.min(20,8+2*c.level+(payoff?3:0)+(conflict||twist?2:0)),
+  loved?15:c.kind===1||c.kind===0?13:spotlight[c.show]?11:9,
+  Math.min(10,4+(conflict?4:stake||c.tag==='Família'?2:1)+(choice?2:0)+(t.includes('?')?1:0)),
+  legacy
+ ]
+ c.parts=parts;c.score=parts.reduce((a,b)=>a+b,0)
+}
+catalog.forEach(evaluateScene)
+const thresholds=[90,80,70,60]
+const minimum=addFilter('minimum','Score mínimo',thresholds.map(v=>v+' ou mais'))
+function scoreBox(c){
+ const color=c.score>=90?'#ffbf72':c.score>=80?'#79dfbc':'#f4a1bb'
+ return '<details class="rating" style="--tint:'+color+';--value:'+c.score+'%"><summary><span>Score editorial</span><strong>'+c.score+'<small>/100</small></strong></summary>'+
+ c.parts.map((v,i)=>'<div><span>'+criteria[i]+'</span><b>'+v+'/'+weights[i]+'</b></div>').join('')+
+ '<p>Estimativa pelo tema, personagens e descrição da cena. A nota não representa uma porcentagem de chance de viralizar.</p></details>'
+}
+
 function context(c){
  if(!c.tag)return ''
- let s='<div style="font-size:14px;color:#ffa4b4;margin-bottom:10px">'+levels[c.level]+' · '+(kinds[c.kind]||'Sugestão editorial')+'</div>'
+ let s=scoreBox(c)+'<div style="font-size:14px;color:#ffa4b4;margin-bottom:10px">'+levels[c.level]+' · '+(kinds[c.kind]||'Sugestão editorial')+'</div>'
  if(c.url)s+='<div style="font-size:14px;margin:0 0 12px;color:#e4dce6">Cap. '+c.chapter+' · '+c.duration+' · <a style="text-decoration:underline;color:#ff9aab" target="_blank" rel="noopener" href="'+esc(c.url)+'">Trechos no Globoplay ↗</a></div>'
  if(c.ref!=null)s+='<div style="font-size:13px;line-height:1.45;margin-bottom:12px;color:#c5bdcc">'+(c.detail?c.detail+' · ':'')+c.note+' · <a style="text-decoration:underline" target="_blank" rel="noopener" href="'+refs[c.ref]+'">Fonte</a>'+(c.scene?' · <a style="text-decoration:underline" target="_blank" rel="noopener" href="'+refs[c.scene]+'">Cena</a>':'')+'</div>'
  return s
@@ -580,10 +624,10 @@ for(const s of [...new Set(catalog.map(x=>x.show))].sort())for(const k of ['show
 for(const t of new Set(catalog.map(x=>x.tag)))$('tag').add(new Option(t,t))
 function switchTab(i){
  tab=i;tabs.forEach((b,j)=>b.classList.toggle('on',i===j))
- chapterFilter.value="";chapterFilter.hidden=feeling.hidden=evidence.hidden=i===1;feeling.value=evidence.value=''
+ minimum.value="";minimum.hidden=i===1;chapterFilter.value="";chapterFilter.hidden=feeling.hidden=evidence.hidden=i===1;feeling.value=evidence.value=''
  $('sub').textContent=i===1?'Coleta automática das 20 novelas monitoradas.':i===2?'Suas referências neste navegador.':'Explore '+catalog.length+' momentos de '+new Set(catalog.map(c=>c.show)).size+' novelas e séries.'
  for(const opt of $('show').options)opt.hidden=i===1&&!!opt.value&&!originalShows.includes(opt.value)
- $('tag').hidden=i!==0;$('order').innerHTML=(i===1?'<option value="views">Mais vistos</option><option value="date">Mais recentes</option>':'<option value="priority">Minha prioridade</option><option value="mix">Embaralhar</option><option value="cap">Por capítulo</option>')+'<option value="abc">Nome da novela</option>'
+ $('tag').hidden=i!==0;$('order').innerHTML=(i===1?'<option value="views">Mais vistos</option><option value="date">Mais recentes</option>':'<option value="score">Maior score</option><option value="priority">Minha prioridade</option><option value="mix">Embaralhar</option><option value="cap">Por capítulo</option>')+'<option value="abc">Nome da novela</option>'
  $('q').value='';$('tag').value='';$('show').value='';render()
 }
 function toast(s){clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,3200)}
@@ -599,11 +643,11 @@ function render(reset=true){
  if(reset)limit=12
  const q=norm($('q').value.trim()),show=$('show').value,tag=$('tag').value
  let list=tab===0?catalog:tab===1?(data.items||[]).filter(v=>/^[a-zA-Z0-9_-]{11}$/.test(v.id)):[...catalog,...videos].filter(c=>saved.has(c.id))
- list=list.filter(c=>(!chapterFilter.value||c.chapter===Number(chapterFilter.value)+1)&&(feeling.value===''||c.level===Number(feeling.value)+1)&&(evidence.value===''||c.kind===Number(evidence.value))&&(!show||c.show===show)&&(!tag||tag===c.tag)&&norm([c.title,c.show,c.channel,c.hook,c.term].join(' ')).includes(q))
+ list=list.filter(c=>(!minimum.value||c.score>=thresholds[minimum.value])&&(!chapterFilter.value||c.chapter===Number(chapterFilter.value)+1)&&(feeling.value===''||c.level===Number(feeling.value)+1)&&(evidence.value===''||c.kind===Number(evidence.value))&&(!show||c.show===show)&&(!tag||tag===c.tag)&&norm([c.title,c.show,c.channel,c.hook,c.term].join(' ')).includes(q))
  if(tab===1)list=[...new Map(list.map(c=>[c.id,c])).values()]
  const pref=new Set(catalog.filter(c=>saved.has(c.id)).map(c=>c.tag))
  const sort=$('order').value
- list.sort((a,b)=>sort==='mix'?randomOrder.get(a.id)-randomOrder.get(b.id):sort==='cap'?(a.chapter??999)-(b.chapter??999):sort==='abc'?a.show.localeCompare(b.show):sort==='views'?(+b.views||0)-(+a.views||0):sort==='date'?Date.parse(b.date)-Date.parse(a.date):Number(pref.has(b.tag))-Number(pref.has(a.tag)))
+ list.sort((a,b)=>sort==='score'?(b.score??-1)-(a.score??-1):sort==='mix'?randomOrder.get(a.id)-randomOrder.get(b.id):sort==='cap'?(a.chapter??999)-(b.chapter??999):sort==='abc'?a.show.localeCompare(b.show):sort==='views'?(+b.views||0)-(+a.views||0):sort==='date'?Date.parse(b.date)-Date.parse(a.date):Number(pref.has(b.tag))-Number(pref.has(a.tag)))
  $('count').textContent=list.length+' '+(list.length===1?['sugestão editorial','vídeo do YouTube','item salvo'][tab]:tab===0?'sugestões editoriais':tab===1?'vídeos do YouTube':'itens salvos')
  $('status').textContent=tab!==1?'':data.offline?'Sem conexão com a coleta. As sugestões editoriais continuam disponíveis.':!data.ready?'Aguardando a configuração da chave do YouTube. Use Descobertas para pesquisar agora.':data.at?'Última coleta em '+dt(data.at)+' · Atualização a cada 6 horas':'Aguardando a primeira coleta.'
  $('cards').innerHTML=list.slice(0,limit).map(card).join('')||'<p>'+(tab===2&&!saved.size?'Toque no marcador de uma cena para salvá-la aqui.':'Nenhum resultado disponível para esta seleção.')+'</p>'
@@ -615,7 +659,7 @@ $('cards').onclick=async e=>{
  if(id){if(saved.has(id))saved.delete(id);else saved.add(id);persist();toast(saved.has(id)?'Salvo neste dispositivo':'Removido dos salvos')}
  else{const title=catalog[b.dataset.copy].hook;try{await navigator.clipboard.writeText(title);toast('Título copiado')}catch{prompt('Copie o título',title)}}
 }
-for(const k of ['show','tag','order','q','chapter','signal','level'])$(k).oninput=()=>{if(k==='order'&&$('order').value==='mix')shuffle();render()}
+for(const k of ['show','tag','order','q','minimum','chapter','signal','level'])$(k).oninput=()=>{if(k==='order'&&$('order').value==='mix')shuffle();render()}
 $('more').onclick=()=>{limit+=12;render(false)}
 $('privacy').onclick=()=>$('policy').showModal()
 $('clear').onclick=()=>{if(confirm('Apagar todos os favoritos deste dispositivo?')){saved.clear();persist();$('policy').close()}}
@@ -643,9 +687,10 @@ $('form').onsubmit=async e=>{
  }catch{$('err').textContent='A coleta não respondeu. Verifique a conexão.'}finally{$('send').disabled=false;$('pin').value=''}
 }
 const info=document.createElement('details')
-info.innerHTML='<summary style="cursor:pointer;color:#ff92a5">Como interpretar os dados</summary><p>A seleção do Globoplay cobre os capítulos iniciais. A duração indicada é a do trecho no catálogo. Abra a lista e procure pelo capítulo e pelos personagens. Os picos de busca são históricos e vêm de reportagens sobre o Google Trends. Um personagem em destaque pode ter várias cenas sugeridas, sem medição de cada cena. As listas do gshow medem visualizações em períodos próprios. O acervo confirma a cena ou a trama. Intensidade e títulos são escolhas editoriais. Não há classificação geral de audiência.</p>'
+info.innerHTML='<summary style="cursor:pointer;color:#ff92a5">Como interpretar os dados</summary><p>O score soma até 100 pontos. Curiosidade e retenção usam pistas de revelação, conflito e desfecho na descrição. A intensidade vem da classificação da cena. A popularidade usa uma seleção editorial de personagens conhecidos e destaques de busca. Comentários consideram dilemas e perguntas. Nostalgia considera a época da novela. Toque na nota para conferir os pontos. Não há dados de retenção do TikTok nessa estimativa. A seleção do Globoplay cobre os capítulos iniciais. A duração indicada é a do trecho no catálogo. Abra a lista e procure pelo capítulo e pelos personagens. Os picos de busca são históricos e vêm de reportagens sobre o Google Trends. Um personagem em destaque pode ter várias cenas sugeridas, sem medição de cada cena. As listas do gshow medem visualizações em períodos próprios. O acervo confirma a cena ou a trama. Intensidade e títulos são escolhas editoriais. Não há classificação geral de audiência.</p>'
 $('count').before(info)
 const css=document.createElement('style')
 css.textContent='.tools label{min-width:240px}.tools select{flex:1;min-width:153px}.tools{gap:8px}details{margin-top:16px;font-size:14px}@media(max-width:650px){.tools label{min-width:100%}.tools select{min-width:0;flex:1 1 43%}.actions{flex-wrap:wrap}.actions .go{min-width:155px}}'
+css.textContent+='.rating{margin:0 0 13px;padding:10px 12px;border-radius:10px;background:#151419;font-size:14px}.rating summary,.rating div{display:flex;align-items:center;justify-content:space-between;gap:9px}.rating summary{cursor:pointer;flex-wrap:wrap}.rating summary span:after{content:" ＋";color:var(--tint)}.rating[open] summary span:after{content:" −"}.rating strong{color:var(--tint);font-size:20px;gap:2px;letter-spacing:0}.rating small{font-size:12px}.rating summary:after{content:"";width:100%;height:4px;border-radius:6px;background:linear-gradient(to right,var(--tint) var(--value),#37323a var(--value))}.rating div{margin-top:9px;font-size:13px}.rating p{font-size:12px}.rating summary::-webkit-details-marker{display:none}'
 document.head.append(css)
 switchTab(0);load()
