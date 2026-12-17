@@ -26,12 +26,13 @@ function card(c){
 function render(reset=true){
  if(reset)limit=12
  const q=norm($('q').value.trim()),show=$('show').value,tag=$('tag').value
- let list=tab===0?catalog:tab===1?videos:[...catalog,...videos].filter(c=>saved.has(c.id))
+ let list=tab===0?catalog:tab===1?(data.items||[]).filter(v=>/^[a-zA-Z0-9_-]{11}$/.test(v.id)):[...catalog,...videos].filter(c=>saved.has(c.id))
  list=list.filter(c=>(!show||c.show===show)&&(!tag||tag===c.tag)&&norm([c.title,c.show,c.channel,c.hook,c.term].join(' ')).includes(q))
+ if(tab===1)list=[...new Map(list.map(c=>[c.id,c])).values()]
  const pref=new Set(catalog.filter(c=>saved.has(c.id)).map(c=>c.tag))
  const sort=$('order').value
  list.sort((a,b)=>sort==='abc'?a.show.localeCompare(b.show):sort==='views'?(+b.views||0)-(+a.views||0):sort==='date'?Date.parse(b.date)-Date.parse(a.date):Number(pref.has(b.tag))-Number(pref.has(a.tag)))
- $('count').textContent=list.length+' '+(tab===0?'sugestões editoriais':tab===1?'vídeos do YouTube':'itens salvos')
+ $('count').textContent=list.length+' '+(list.length===1?['sugestão editorial','vídeo do YouTube','item salvo'][tab]:tab===0?'sugestões editoriais':tab===1?'vídeos do YouTube':'itens salvos')
  $('status').textContent=tab!==1?'':data.offline?'Sem conexão com a coleta. As sugestões editoriais continuam disponíveis.':!data.ready?'Aguardando a configuração da chave do YouTube. Use Descobertas para pesquisar agora.':data.at?'Última coleta em '+dt(data.at)+' · Atualização a cada 6 horas':'Aguardando a primeira coleta.'
  $('cards').innerHTML=list.slice(0,limit).map(card).join('')||'<p>'+(tab===2&&!saved.size?'Toque no marcador de uma cena para salvá-la aqui.':'Nenhum resultado disponível para esta seleção.')+'</p>'
  $('more').hidden=list.length<=limit
